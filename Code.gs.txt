@@ -1,0 +1,65 @@
+function doGet() {
+  return HtmlService.createTemplateFromFile("index").evaluate()
+    .setTitle("Cafe")
+    .setFaviconUrl('https://png.pngtree.com/png-vector/20230124/ourmid/pngtree-coffee-cup-cafe-logo-png-image_6571366.png')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+// Ambil data menu dari Sheet1
+function getMenuData() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Sheet1");
+  const data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues();
+  return data;
+}
+
+function simpanPesananLengkap(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName("Sheet2");
+  if (!sheet) {
+    sheet = ss.insertSheet("Sheet2");
+    sheet.appendRow(["No. Pesanan", "Tanggal", "Nama Pemesan", "Nomor Meja", "Daftar Pesanan", "Total Harga", "Catatan"]);
+  }
+
+  const waktu = new Date();
+  const lastRow = sheet.getLastRow();
+  let nomorPesanan = lastRow >= 2 ? sheet.getRange(lastRow, 1).getValue() + 1 : 1;
+
+  let daftarPesanan = [];
+  let totalHarga = 0;
+
+  const sheetMenu = ss.getSheetByName("Sheet1");
+  const menuData = sheetMenu.getDataRange().getValues();
+
+  for (let i = 0; i < data.items.length; i++) {
+    const item = data.items[i];
+    const menuIndex = menuData.findIndex(row => row[1] === item.nama);
+
+    if (menuIndex === -1) {
+      return `Menu '${item.nama}' tidak ditemukan.`;
+    }
+
+    let stok = menuData[menuIndex][3];
+
+    if (stok < item.jumlah) {
+      return `Stok untuk '${item.nama}' tidak cukup. Tersisa ${stok}.`;
+    }
+
+    // Kurangi stok
+    sheetMenu.getRange(menuIndex + 1, 4).setValue(stok - item.jumlah);
+
+    daftarPesanan.push(`${item.nama} Rp${item.harga.toLocaleString('id-ID')} x${item.jumlah}`);
+    totalHarga += item.harga * item.jumlah;
+  }
+
+  sheet.appendRow([
+    nomorPesanan,
+    waktu,
+    data.namaPemesan,
+    data.nomorMeja,
+    daftarPesanan.join(', '),
+    totalHarga,
+    data.catatan
+  ]);
+
+  return `Pesanan #${nomorPesanan} berhasil disimpan dan stok diperbarui!`;
+}
